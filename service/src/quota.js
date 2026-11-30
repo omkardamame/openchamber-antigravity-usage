@@ -75,8 +75,12 @@ export function parseUsage(text) {
     if (!Array.isArray(group?.buckets)) throw new Error('Unexpected quota group');
     for (const bucket of group.buckets) {
       const spec = resolveWindowSpec(group.name, bucket);
+      // A bucket outside the known vocabulary is not malformed, it is a window
+      // this extension does not model yet; skipping it keeps the known windows
+      // readable instead of blanking the whole card.
+      if (!spec) continue;
       const fraction = bucket?.remaining_fraction;
-      if (!spec || typeof fraction !== 'number' || !Number.isFinite(fraction) || fraction < 0 || fraction > 1) {
+      if (typeof fraction !== 'number' || !Number.isFinite(fraction) || fraction < 0 || fraction > 1) {
         throw new Error('Invalid quota window');
       }
       const [key, windowSeconds] = spec;
@@ -93,11 +97,15 @@ export function parseUsage(text) {
     }
   }
 
-  if (Object.keys(windows).length !== WINDOW_ORDER.length) {
-    throw new Error('Incomplete quota output from agy');
+  if (Object.keys(windows).length === 0) {
+    throw new Error('No readable quota windows from agy');
   }
+  // agy only reports buckets it has a figure for (an untouched Gemini 5-hour
+  // window is omitted), so report the known windows it did send, in order.
   const ordered = {};
-  for (const key of WINDOW_ORDER) ordered[key] = windows[key];
+  for (const key of WINDOW_ORDER) {
+    if (Object.hasOwn(windows, key)) ordered[key] = windows[key];
+  }
   return { ok: true, configured: true, usage: { windows: ordered } };
 }
 

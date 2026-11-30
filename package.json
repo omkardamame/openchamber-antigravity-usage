@@ -1,6 +1,6 @@
 {
   "name": "openchamber-antigravity-usage",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "OpenChamber usage extension for Antigravity CLI (agy) quota windows",
   "license": "MIT",
   "author": "Omkar Damame",

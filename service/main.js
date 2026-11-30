@@ -254,8 +254,10 @@ function parseUsage(text) {
       throw new Error("Unexpected quota group");
     for (const bucket of group.buckets) {
       const spec = resolveWindowSpec(group.name, bucket);
+      if (!spec)
+        continue;
       const fraction = bucket?.remaining_fraction;
-      if (!spec || typeof fraction !== "number" || !Number.isFinite(fraction) || fraction < 0 || fraction > 1) {
+      if (typeof fraction !== "number" || !Number.isFinite(fraction) || fraction < 0 || fraction > 1) {
         throw new Error("Invalid quota window");
       }
       const [key, windowSeconds] = spec;
@@ -271,12 +273,14 @@ function parseUsage(text) {
       };
     }
   }
-  if (Object.keys(windows).length !== WINDOW_ORDER.length) {
-    throw new Error("Incomplete quota output from agy");
+  if (Object.keys(windows).length === 0) {
+    throw new Error("No readable quota windows from agy");
   }
   const ordered = {};
-  for (const key of WINDOW_ORDER)
-    ordered[key] = windows[key];
+  for (const key of WINDOW_ORDER) {
+    if (Object.hasOwn(windows, key))
+      ordered[key] = windows[key];
+  }
   return { ok: true, configured: true, usage: { windows: ordered } };
 }
 function findAgy({ env = process.env, access = accessSync } = {}) {

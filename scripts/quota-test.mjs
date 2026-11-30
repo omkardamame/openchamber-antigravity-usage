@@ -73,22 +73,50 @@ test('falls back to group and bucket names when bucket ids are absent', () => {
   assert.equal(windows['Claude/GPT | 5-Hour'].usedPercent, 77.5);
 });
 
-test('rejects incomplete, unknown, duplicated and invalid data', () => {
+test('reports windows agy actually sends, skipping ones it omits', () => {
+  // Regression: agy omits the Gemini 5-hour bucket until that window is used,
+  // which used to fail as "Incomplete quota output from agy" and blank the card.
+  const live = JSON.parse(sample);
+  live.command.data.groups[0].buckets.pop();
+  const windows = parseUsage(JSON.stringify(live)).usage.windows;
+  assert.deepEqual(Object.keys(windows), ['Weekly', 'Claude/GPT | 5-Hour', 'Claude/GPT | Weekly']);
+  assert.equal(windows['Weekly'].valueLabel, '0.02%');
+});
+
+test('skips unknown buckets but keeps the known ones', () => {
+  const extra = JSON.parse(sample);
+  extra.command.data.groups[0].buckets.push({
+    id: 'gemini-monthly',
+    name: 'Monthly Limit Remaining',
+    window: 'monthly',
+    remaining_fraction: 0.5,
+    reset_time: '2026-12-30T00:00:00Z',
+  });
+  const windows = parseUsage(JSON.stringify(extra)).usage.windows;
+  assert.deepEqual(Object.keys(windows), ['5-Hour', 'Weekly', 'Claude/GPT | 5-Hour', 'Claude/GPT | Weekly']);
+});
+
+test('rejects unknown-only, duplicated and invalid data', () => {
   const parsed = JSON.parse(sample);
-  const incomplete = structuredClone(parsed);
-  incomplete.command.data.groups[0].buckets.pop();
   const duplicate = structuredClone(parsed);
   duplicate.command.data.groups[0].buckets.push(duplicate.command.data.groups[0].buckets[0]);
-  const renamedOnly = JSON.parse(sample.replace('Gemini Models', 'unexpected'));
+  const renamedOnly = JSON.parse(
+    sample.replace('Gemini Models', 'unexpected').replace('Claude and GPT models', 'unexpected too')
+  );
   for (const group of renamedOnly.command.data.groups) {
     for (const bucket of group.buckets) delete bucket.id;
+  }
+  const allUnknown = structuredClone(parsed);
+  for (const group of allUnknown.command.data.groups) {
+    group.name = 'unknown group';
+    for (const bucket of group.buckets) bucket.id = 'unknown-bucket';
   }
 
   for (const input of [
     '',
-    JSON.stringify(incomplete),
     JSON.stringify(duplicate),
     JSON.stringify(renamedOnly),
+    JSON.stringify(allUnknown),
     sample.replace('0.9998233318', '1.01'),
     sample.replace('SUCCESS', 'ERROR'),
   ]) {

@@ -10,6 +10,7 @@ Live Antigravity CLI (`agy`) quota tracking inside OpenChamber's native **Usage*
 - **Two-decimal precision:** Reads exact `remaining_fraction` values from `agy -p /usage --output-format json` instead of rounded text output.
 - **Native OpenChamber UI:** Reports numeric `usedPercent` so OpenChamber's built-in color thresholds apply automatically (`50%+` warning, `80%+` error).
 - **Safe reset handling:** Converts invalid `1970` epoch reset timestamps (reported for Claude/GPT windows) to `null` (unknown).
+- **Tolerates partial readings:** `agy` omits a window it has no figure for (an untouched Gemini 5-hour window sends no bucket), so the card shows the windows that were reported instead of failing as incomplete.
 
 ## Requirements
 
